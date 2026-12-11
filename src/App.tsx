@@ -49,8 +49,8 @@ export const App: FC = () => {
 
         <div className="SecondaryControls">
           {showExact
-            ? <input aria-label="Exact birthday" type="date" max={today.toISODate()}
-                value={birth.toISODate()}
+            ? <input aria-label="Exact birthday" type="date" max={today.toISODate() ?? undefined}
+                value={birth.toISODate() ?? ""}
                 onChange={e => updateBirth(DateTime.fromISO(e.target.value))} />
             : <button className="LinkButton" onClick={() => setShowExact(true)}>Use my exact birthday</button>}
           <label htmlFor="life-span">

@@ -5,16 +5,14 @@ type YAxisValuesProps = {
 }
 
 export const YAxisValues: FC<YAxisValuesProps> = ({ length }) => {
-    const yearFiveTicks: number[] = length && Array.from(Array((length / 5)).keys());
+    const ticks = Array.from({ length: Math.ceil(length / 5) }, (_, i) => i * 5);
     return (
         <div className="YAxisValues">
-            {length && yearFiveTicks.map((key) => {
-                return <div key={`yAxisTick-${key * 5}`} className="YAxisValue">
-                    {key * 5}
+            {ticks.map((tick) =>
+                <div key={`yAxisTick-${tick}`} className="YAxisValue">
+                    {tick}
                 </div>
-            })}
+            )}
         </div>
-
     )
 };
-

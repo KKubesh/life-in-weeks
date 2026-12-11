@@ -16,6 +16,13 @@
   background-color: black;
 }
 
+.CurrentBox {
+  width: 8px;
+  height: 8px;
+  margin: 2px;
+  background-color: crimson;
+}
+
 .WeekContainer {
   display: flex;
   flex-wrap: wrap;
@@ -80,9 +87,4 @@ input {
   width: 150px;
   padding: 4px 8px;
   margin: 2px 5px;
-}
-
-button {
-  height: 32px;
-  margin: 18px 0px 0px 5px;
 }

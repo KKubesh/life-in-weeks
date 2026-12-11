@@ -1,11 +1,15 @@
+export type WeekState = "lived" | "current" | "unlived";
+
 type WeekBoxProps = {
-    lived: boolean;
+    state: WeekState;
 }
 
-export const WeekBox: React.FC<WeekBoxProps> = ({ lived }) => {
-
-    return (
-        <div className={lived ? "SolidBox" : "EmptyBox"} />
-    );
+const classNames: Record<WeekState, string> = {
+    lived: "SolidBox",
+    current: "CurrentBox",
+    unlived: "EmptyBox",
 };
 
+export const WeekBox: React.FC<WeekBoxProps> = ({ state }) => (
+    <div className={classNames[state]} title={state === "current" ? "This week" : undefined} />
+);

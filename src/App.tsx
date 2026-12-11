@@ -1,88 +1,69 @@
-import { FC, useState } from 'react';
+import { FC, useMemo, useState } from 'react';
 import './App.css';
-import { DateTime, Interval } from "luxon";
+import { DateTime } from "luxon";
 import { WeekContainer } from './components/WeekContainer';
+import { getLifeWeeks } from './lifeWeeks';
 
-const weeksDiff = (startYear: DateTime, endYear: DateTime) => Math.round(Interval.fromDateTimes(startYear, endYear).length("weeks"));
-const yearsDiff = (startYear: DateTime, endYear: DateTime) => Math.round(Interval.fromDateTimes(startYear, endYear).length("years"));
-const endDate = (startYear: DateTime, years: number) => startYear.plus({ years: years });
-const getDateOccurrance = (startDate: DateTime, endDate: DateTime) => {
-  return startDate > endDate;
-}
+const DEFAULT_YEARS = 90;
+/** The page opens on a sample person this old, so there is something to see before any input. */
+export const SAMPLE_AGE = 38;
 
-const weeksFromYearDate = (todayISO: DateTime, currentYearDate: DateTime, currentYear: number) => {
-  // check if date has occurred for this given year
-  const hasDateOccurred = getDateOccurrance(todayISO, currentYearDate);
-  // if date has not occurred, you must back date it a year
-  const adjustedDate = currentYearDate.set({ year: currentYear - 1 });
-  return weeksDiff((hasDateOccurred ? currentYearDate : adjustedDate), todayISO);
-}
-
-const getWeeksThisYear = (todayISO: DateTime, startDateISO: DateTime) => {
-  const currentYear = todayISO.toFormat("y");
-  const currentYearDate = startDateISO.set({ year: currentYear });
-  const weeksSinceYearDate = weeksFromYearDate(todayISO, currentYearDate, currentYear);
-  return weeksSinceYearDate;
-}
-const getWeeks = (todayISO: DateTime, startDateISO: DateTime) => {
-  const weeksSince = yearsDiff(startDateISO, todayISO) * 52;
-  const weeksThisYear = getWeeksThisYear(todayISO, startDateISO);
-  const totalWeeks = weeksSince + weeksThisYear;
-  return totalWeeks;
-}
+const fmt = (n: number) => n.toLocaleString();
 
 export const App: FC = () => {
-  const [startDate, setStartDate] = useState<string>();
-  const [years, setYears] = useState<number>(0);
-  const [lived, setLived] = useState<number>();
-  const [unlived, setUnlived] = useState<number>();
+  const today = useMemo(() => DateTime.local().startOf("day"), []);
+  const [birth, setBirth] = useState<DateTime>(() => today.minus({ years: SAMPLE_AGE }));
+  const [isSample, setIsSample] = useState(true);
+  const [showExact, setShowExact] = useState(false);
+  const [years, setYears] = useState<number>(DEFAULT_YEARS);
 
-  const updateStartDate = (event) => {
-    setStartDate(event.target.value);
-  }
+  const weeks = useMemo(() => getLifeWeeks(birth, years, today), [birth, years, today]);
+  const age = Math.max(0, Math.floor(today.diff(birth, "years").years));
+  const weekNumber = weeks.current === null ? weeks.lived : weeks.current + 1;
+  const percent = weeks.total ? Math.round((weeks.lived / weeks.total) * 100) : 0;
 
-  const updateYears = (event) => {
-    setYears(Number(event.target.value));
-  }
-
-  const updateCalculatedValues = (years, startStringDate) => {
-    const startDateISO = DateTime.fromISO(startStringDate);
-    const endDateISO = endDate(startDateISO, years);
-    const todayISO = DateTime.local();
-    const livedWeeks = getWeeks(todayISO, startDateISO);
-    const unlivedWeeks = getWeeks(endDateISO, todayISO) - 52;
-    if (startDate && years) {
-      setLived(livedWeeks);
-      // calculation rounding error causes an extra week, total weeks should always be even
-      setUnlived(((livedWeeks + unlivedWeeks) % 2 == 0) ? unlivedWeeks : unlivedWeeks - 1);
-    }
-  }
+  const updateBirth = (next: DateTime) => {
+    if (!next.isValid) return;
+    setBirth(next > today ? today : next);
+    setIsSample(false);
+  };
 
   return (
     <div className="App">
-      <div className="FormContainer">
-        <div className="Label">
-          <label>Start Date (Birth Date)</label>
-          <input className="Input" type="date" placeholder="Role Start Date" onChange={e => updateStartDate(e)} />
+      <h1>Life in Weeks</h1>
+
+      <p className="Summary">
+        {isSample ? `Meet someone who is ${SAMPLE_AGE}. ` : `You are ${age}. `}
+        {weeks.current === null && weeks.lived === weeks.total
+          ? `That's past all ${fmt(weeks.total)} weeks of a ${years}-year life.`
+          : <>This is week <strong>{fmt(weekNumber)}</strong> of {fmt(weeks.total)}, about {percent}% of a {years}-year life.</>}
+      </p>
+
+      <div className="Controls">
+        <label className="SliderLabel" htmlFor="birth-year">
+          Born in <strong>{birth.year}</strong>
+        </label>
+        <input id="birth-year" className="Slider" type="range"
+          min={today.year - years} max={today.year} value={birth.year}
+          onChange={e => updateBirth(birth.set({ year: Number(e.target.value) }))} />
+
+        <div className="SecondaryControls">
+          {showExact
+            ? <input aria-label="Exact birthday" type="date" max={today.toISODate() ?? undefined}
+                value={birth.toISODate() ?? ""}
+                onChange={e => updateBirth(DateTime.fromISO(e.target.value))} />
+            : <button className="LinkButton" onClick={() => setShowExact(true)}>Use my exact birthday</button>}
+          <label htmlFor="life-span">
+            Life span <input id="life-span" type="number" min={1} max={120} value={years}
+              onChange={e => setYears(Math.min(120, Math.max(1, Number(e.target.value) || 1)))} /> years
+          </label>
         </div>
-        <div className="Label">
-          <label>Years (Life Span)</label>
-          <input type="number" placeholder="90" onChange={e => updateYears(e)} />
-        </div>
-        <button onClick={() => updateCalculatedValues(years, startDate)}>Calculate</button>
       </div>
-      <h1>
-        Life in Weeks
-      </h1>
-      {(lived || unlived) ?
-        <WeekContainer lived={lived} unlived={unlived} years={years} />
-        : <p className="InfoText">I believe how we approach our everyday is based on the perspective
-        in which you view your life. This chart always interest me because it often felt like a
-        different approach. I recall seeing this chart a while back and I recently pulled it back up.
-        Printed my paper out and started coloring in the squares. I made it about 5 years in and
-        decided I would build this tool myself. Read the original article and get the original chart
-        by <a href="https://waitbutwhy.com/2014/05/life-weeks.html">Wait But Why</a></p>
-      }
+
+      <WeekContainer weeks={weeks} years={Math.floor(years)} />
+
+      <p className="InfoText">Each box is one week. Filled boxes are weeks already lived, and the red one is this week.
+        Inspired by <a href="https://waitbutwhy.com/2014/05/life-weeks.html">Wait But Why</a>.</p>
     </div>
   );
 }
